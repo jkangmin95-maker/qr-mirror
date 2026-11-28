@@ -35,6 +35,8 @@ class Signaling {
     private final Handler handler;
     private final Listener listener;
     final String myId = "qrm-p-" + random(14);
+    /** PeerJS 서버는 OFFER/ANSWER/CANDIDATE payload 에 type, connectionId 가 없으면 연결을 끊는다 */
+    final String connectionId = "mc_" + random(12);
     private WebSocket ws;
     private boolean closed;
 
@@ -104,7 +106,10 @@ class Signaling {
             JSONObject m = new JSONObject();
             m.put("type", type);
             m.put("dst", dst);
-            m.put("payload", payload != null ? payload : new JSONObject());
+            JSONObject p = payload != null ? payload : new JSONObject();
+            if (!p.has("type")) p.put("type", "media");
+            if (!p.has("connectionId")) p.put("connectionId", connectionId);
+            m.put("payload", p);
             ws.send(m.toString());
         } catch (JSONException ignored) {
         }

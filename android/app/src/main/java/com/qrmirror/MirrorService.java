@@ -233,6 +233,8 @@ public class MirrorService extends Service {
 
             @Override public void onError(String message) {
                 Diag.log("신호 서버 오류: " + message);
+                // 이미 PC와 직접 연결됐으면 신호 서버는 더 필요 없다
+                if (pc != null && pc.connectionState() == PeerConnection.PeerConnectionState.CONNECTED) return;
                 setStatus(message, false);
                 main.post(MirrorService.this::stopSelf);
             }

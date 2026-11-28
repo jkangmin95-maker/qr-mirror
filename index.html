@@ -2446,7 +2446,7 @@ var qrcode = function() {
   }
 
   // ------------------------------------------------------------------ 신호 서버 연결
-  let ws, myId, hbTimer, pc, dc, remote = null, pendingIce = [];
+  let ws, myId, hbTimer, pc, dc, remote = null, pendingIce = [], connId = null;
 
   function connectSignal() {
     myId = 'qrm-' + rand(16);
@@ -2461,8 +2461,10 @@ var qrcode = function() {
     };
   }
 
+  // PeerJS 서버는 payload 에 type 과 connectionId 가 없으면 연결을 끊는다
   function send(type, payload) {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, dst: remote, payload }));
+    if (!ws || ws.readyState !== 1 || !remote) return;
+    ws.send(JSON.stringify({ type, dst: remote, payload: Object.assign({ type: 'media', connectionId: connId }, payload) }));
   }
 
   function showQR() {
@@ -2505,6 +2507,7 @@ var qrcode = function() {
   async function onOffer(src, payload) {
     if (pc) { try { pc.close(); } catch (_) {} }
     remote = src; pendingIce = [];
+    connId = payload.connectionId || ('mc_' + rand(12));
     setStatus('휴대폰 연결 중', 'warn');
     pc = new RTCPeerConnection({ iceServers: ICE });
     pc.onicecandidate = (e) => {
@@ -2546,7 +2549,7 @@ var qrcode = function() {
     try { dc && dc.close(); } catch (_) {}
     try { pc && pc.close(); } catch (_) {}
     if (remote) send('LEAVE', {});
-    pc = dc = null; remote = null;
+    pc = dc = null; remote = null; connId = null;
     video.srcObject = null;
     showLive(false);
     setStatus(reason || '연결 끊김', 'bad');
