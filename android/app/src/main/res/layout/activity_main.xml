@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#F3F5F9" android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/app_name" android:textColor="#111318"
+            android:textSize="28sp" android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="PC 브라우저에 뜬 QR 코드를 스캔하면 이 휴대폰 화면이 PC에 나타납니다."
+            android:textColor="#5B6170" android:textSize="15sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:background="@drawable/card"
+            android:orientation="vertical" android:padding="18dp">
+            <TextView
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="상태" android:textColor="#8A90A0" android:textSize="13sp" />
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="대기 중" android:textColor="#111318" android:textSize="18sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/scan"
+            android:layout_width="match_parent" android:layout_height="60dp"
+            android:layout_marginTop="20dp" android:background="@drawable/btn_primary"
+            android:stateListAnimator="@null"
+            android:text="QR 코드 스캔" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/stop"
+            android:layout_width="match_parent" android:layout_height="56dp"
+            android:layout_marginTop="12dp" android:background="@drawable/btn_outline"
+            android:stateListAnimator="@null" android:visibility="gone"
+            android:text="미러링 중지" android:textColor="#D64545" android:textSize="16sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:background="@drawable/card"
+            android:orientation="vertical" android:padding="18dp">
+            <TextView
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="PC에서 마우스로 조작" android:textColor="#111318" android:textSize="16sp" android:textStyle="bold" />
+            <TextView
+                android:id="@+id/accState"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="꺼짐" android:textColor="#5B6170" android:textSize="14sp" />
+            <Button
+                android:id="@+id/acc"
+                android:layout_width="match_parent" android:layout_height="52dp"
+                android:layout_marginTop="12dp" android:background="@drawable/btn_outline"
+                android:stateListAnimator="@null"
+                android:text="원격 조작 켜기" android:textColor="#4F8CFF" android:textSize="15sp" />
+            <TextView
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="설정의 접근성 화면에서 &quot;QR 미러링 원격 조작&quot;을 켜 주세요.\n켤 수 없다고 나오면: 설정 › 애플리케이션 › QR 미러링 › 오른쪽 위 ⋮ › &quot;제한된 설정 허용&quot; 후 다시 시도하세요."
+                android:textColor="#8A90A0" android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

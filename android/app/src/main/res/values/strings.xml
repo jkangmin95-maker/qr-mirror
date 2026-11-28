@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QR 미러링</string>
+    <string name="acc_label">QR 미러링 원격 조작</string>
+    <string name="acc_desc">PC에서 미러링 화면을 마우스로 조작할 수 있게 합니다. 미러링 중 PC에서 보낸 터치·스와이프·뒤로/홈 버튼·글자 입력만 실행하며, 화면 내용을 따로 저장하거나 보내지 않습니다.</string>
+</resources>
