@@ -89,6 +89,7 @@ public class MirrorService extends Service {
     private Boolean lastAcc;
 
     static void setStatus(String text, boolean isRunning) {
+        Diag.log("[상태] " + text);
         lastStatus = text;
         running = isRunning;
         main.post(() -> {
@@ -106,7 +107,15 @@ public class MirrorService extends Service {
             return START_NOT_STICKY;
         }
         // 화면 캡처 권한을 쓰기 전에 반드시 포그라운드 서비스가 되어 있어야 한다 (Android 10+)
-        startForegroundCompat();
+        Diag.log("서비스: 포그라운드 시작");
+        try {
+            startForegroundCompat();
+        } catch (Exception e) {
+            Diag.log("포그라운드 시작 실패\n" + Diag.stack(e));
+            setStatus("시작 실패: " + e.getMessage(), false);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (thread != null) {
             // 이미 미러링 중: 새 PC 로 다시 연결하려면 먼저 중지해야 함
             return START_NOT_STICKY;
@@ -129,7 +138,8 @@ public class MirrorService extends Service {
             try {
                 startCapture(resultCode, data);
                 startSignaling(server, key);
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                Diag.log("시작 실패\n" + Diag.stack(e));
                 setStatus("시작 실패: " + e.getMessage(), false);
                 main.post(this::stopSelf);
             }
@@ -140,7 +150,9 @@ public class MirrorService extends Service {
     // ------------------------------------------------------------ 화면 캡처
     private void startCapture(int resultCode, Intent data) {
         setStatus("화면 캡처 준비 중…", true);
+        Diag.log("캡처: EGL");
         egl = EglBase.create();
+        Diag.log("캡처: WebRTC 초기화");
         PeerConnectionFactory.initialize(
                 PeerConnectionFactory.InitializationOptions.builder(getApplicationContext())
                         .createInitializationOptions());
@@ -151,6 +163,7 @@ public class MirrorService extends Service {
                 .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
                 .createPeerConnectionFactory();
 
+        Diag.log("캡처: 화면 캡처 시작");
         capturer = new ScreenCapturer(resultCode, data, new MediaProjection.Callback() {
             @Override public void onStop() {
                 // 사용자가 알림/시스템 UI 에서 화면 공유를 끈 경우
@@ -163,6 +176,7 @@ public class MirrorService extends Service {
         computeCaptureSize();
         capturer.startCapture(capW, capH, FPS);
         videoTrack = factory.createVideoTrack("screen", videoSource);
+        Diag.log("캡처: 시작됨 " + capW + "x" + capH);
     }
 
     private void computeCaptureSize() {
@@ -190,7 +204,16 @@ public class MirrorService extends Service {
     private void startSignaling(String server, String key) {
         setStatus("PC 찾는 중…", true);
         signaling = new Signaling(h, new Signaling.Listener() {
-            @Override public void onOpen() { createPeer(); }
+            @Override public void onOpen() {
+                Diag.log("신호 서버 연결됨");
+                try {
+                    createPeer();
+                } catch (Throwable e) {
+                    Diag.log("WebRTC 연결 생성 실패\n" + Diag.stack(e));
+                    setStatus("연결 실패: " + e.getMessage(), false);
+                    main.post(MirrorService.this::stopSelf);
+                }
+            }
 
             @Override public void onMessage(String type, String src, JSONObject payload) {
                 if (!pcId.equals(src) && !"EXPIRE".equals(type)) return;
@@ -209,6 +232,7 @@ public class MirrorService extends Service {
             }
 
             @Override public void onError(String message) {
+                Diag.log("신호 서버 오류: " + message);
                 setStatus(message, false);
                 main.post(MirrorService.this::stopSelf);
             }
@@ -280,9 +304,11 @@ public class MirrorService extends Service {
         setStatus("PC와 연결 중…", true);
         pc.createOffer(new SdpAdapter() {
             @Override public void onCreateSuccess(SessionDescription sdp) {
-                h.post(() -> pc.setLocalDescription(new SdpAdapter() {
+                h.post(() -> { if (pc == null) return; pc.setLocalDescription(new SdpAdapter() {
                     @Override public void onSetSuccess() {
                         h.post(() -> {
+                            if (signaling == null) return;
+                            Diag.log("연결 요청(offer) 보냄");
                             try {
                                 JSONObject s = new JSONObject();
                                 s.put("type", "offer");
@@ -294,26 +320,28 @@ public class MirrorService extends Service {
                             }
                         });
                     }
-                }, sdp));
+                }, sdp); });
             }
-            @Override public void onCreateFailure(String e) { setStatus("연결 실패: " + e, false); }
+            @Override public void onCreateFailure(String e) { Diag.log("offer 실패: " + e); setStatus("연결 실패: " + e, false); }
         }, new MediaConstraints());
     }
 
     private void onAnswer(JSONObject payload) {
         if (pc == null || payload == null) return;
+        Diag.log("PC 응답(answer) 받음");
         JSONObject s = payload.optJSONObject("sdp");
         if (s == null) return;
         SessionDescription answer = new SessionDescription(SessionDescription.Type.ANSWER, s.optString("sdp"));
         pc.setRemoteDescription(new SdpAdapter() {
             @Override public void onSetSuccess() {
                 h.post(() -> {
+                    if (pc == null) return;
                     remoteSet = true;
                     for (IceCandidate c : pendingIce) pc.addIceCandidate(c);
                     pendingIce.clear();
                 });
             }
-            @Override public void onSetFailure(String e) { setStatus("연결 실패: " + e, false); }
+            @Override public void onSetFailure(String e) { Diag.log("answer 적용 실패: " + e); setStatus("연결 실패: " + e, false); }
         }, answer);
     }
 
@@ -341,6 +369,7 @@ public class MirrorService extends Service {
     }
 
     private void onPcState(PeerConnection.PeerConnectionState s) {
+        Diag.log("연결 상태: " + s);
         switch (s) {
             case CONNECTED:
                 setStatus("PC에 미러링 중", true);
@@ -429,6 +458,7 @@ public class MirrorService extends Service {
     }
 
     private void release() {
+        Diag.log("서비스 정리");
         if (signaling != null) { signaling.close(pcId); signaling = null; }
         if (capturer != null) {
             try { capturer.stopCapture(); } catch (Exception ignored) {}

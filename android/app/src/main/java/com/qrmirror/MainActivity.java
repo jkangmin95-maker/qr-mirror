@@ -3,6 +3,8 @@ package com.qrmirror;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
@@ -32,7 +34,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        boolean crashed = Diag.consumeCrashFlag();
         setContentView(R.layout.activity_main);
+        findViewById(R.id.diag).setOnClickListener(v -> showDiag(false));
+        if (crashed) showDiag(true);
         status = findViewById(R.id.status);
         accState = findViewById(R.id.accState);
         scan = findViewById(R.id.scan);
@@ -77,6 +82,29 @@ public class MainActivity extends Activity {
         MirrorService.statusListener = null;
     }
 
+    private void showDiag(boolean afterCrash) {
+        String text = Diag.read();
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(11);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(40, 20, 40, 20);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        new AlertDialog.Builder(this)
+                .setTitle(afterCrash ? "지난번에 앱이 오류로 종료됐습니다" : "진단 정보")
+                .setMessage(afterCrash ? "아래 내용을 복사해서 보내 주시면 원인을 고칠 수 있습니다." : null)
+                .setView(sv)
+                .setPositiveButton("복사", (d, w) -> {
+                    ClipboardManager cm = getSystemService(ClipboardManager.class);
+                    cm.setPrimaryClip(ClipData.newPlainText("QR 미러링 진단", text));
+                    Toast.makeText(this, "복사했습니다", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("닫기", null)
+                .show();
+    }
+
     private void showStatus(String text, boolean running) {
         status.setText(text);
         stop.setVisibility(running ? View.VISIBLE : View.GONE);
@@ -100,6 +128,7 @@ public class MainActivity extends Activity {
     }
 
     private void connectFromQr(String text) {
+        Diag.log("QR 읽음: " + text);
         Uri u = Uri.parse(text.trim());
         String id = "qrmirror".equals(u.getScheme()) ? u.getQueryParameter("id") : null;
         if (id == null || !id.matches("[A-Za-z0-9_-]{4,64}")) {
@@ -132,6 +161,7 @@ public class MainActivity extends Activity {
     }
 
     private void requestProjection() {
+        Diag.log("화면 공유 허락 요청");
         MediaProjectionManager mpm = getSystemService(MediaProjectionManager.class);
         startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJECTION);
     }
@@ -140,6 +170,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_PROJECTION) {
+            Diag.log("화면 공유 결과: " + (resultCode == RESULT_OK ? "허용" : "거부"));
             if (resultCode != RESULT_OK || data == null || pendingPcId == null) {
                 showStatus("화면 공유를 허용하지 않았습니다", false);
                 return;
@@ -150,8 +181,15 @@ public class MainActivity extends Activity {
                     .putExtra(MirrorService.EXTRA_PC_ID, pendingPcId)
                     .putExtra(MirrorService.EXTRA_SERVER, pendingServer)
                     .putExtra(MirrorService.EXTRA_KEY, pendingKey);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
-            else startService(svc);
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+                else startService(svc);
+                Diag.log("미러링 서비스 시작 요청");
+            } catch (Exception e) {
+                Diag.log("서비스 시작 실패\n" + Diag.stack(e));
+                showStatus("시작 실패: " + e.getMessage(), false);
+                return;
+            }
             showStatus("시작하는 중…", true);
             return;
         }

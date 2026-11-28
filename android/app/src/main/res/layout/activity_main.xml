@@ -71,5 +71,11 @@
                 android:text="설정의 접근성 화면에서 &quot;QR 미러링 원격 조작&quot;을 켜 주세요.\n켤 수 없다고 나오면: 설정 › 애플리케이션 › QR 미러링 › 오른쪽 위 ⋮ › &quot;제한된 설정 허용&quot; 후 다시 시도하세요."
                 android:textColor="#8A90A0" android:textSize="13sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/diag"
+            android:layout_width="match_parent" android:layout_height="48dp"
+            android:layout_marginTop="12dp" android:gravity="center"
+            android:text="진단 정보 보기" android:textColor="#8A90A0" android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>
